@@ -1,0 +1,34 @@
+name: Run jaffle_shop_optimized pipeline from jaffle_shop_pipeline.py
+'on':
+  schedule:
+  - cron: '*/30 * * * *'
+  workflow_dispatch: null
+env:
+  EXTRACT__WORKERS: '3'
+jobs:
+  maybe_skip:
+    runs-on: ubuntu-latest
+    outputs:
+      should_skip: ${{ steps.skip_check.outputs.should_skip }}
+    steps:
+    - id: skip_check
+      uses: fkirc/skip-duplicate-actions@v5
+      with:
+        concurrent_skipping: always
+        skip_after_successful_duplicate: 'false'
+        do_not_skip: '[]'
+  run_pipeline:
+    needs: maybe_skip
+    if: needs.maybe_skip.outputs.should_skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check out
+      uses: actions/checkout@v4
+    - name: Install uv
+      uses: astral-sh/setup-uv@v6
+      with:
+        enable-cache: true
+    - name: Install Python and dependencies
+      run: uv sync --locked
+    - name: Run pipeline script
+      run: uv run python jaffle_shop_pipeline.py
